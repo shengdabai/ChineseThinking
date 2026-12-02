@@ -32,7 +32,7 @@ This repository supports productized learning workflows: diagnostic input, guide
 - `src`
 - `public`
 - `.claude`
-- `.env.local.example`
+- `.env.example`
 - `AGENTS.md`
 - `CLAUDE.md`
 - `LICENSE`
@@ -186,13 +186,13 @@ MIT License. See [LICENSE](./LICENSE) for details.
 
 ```bash
 bun install                    # 安装依赖
-cp .env.local.example .env.local   # 配置环境变量
+cp .env.example .env.local   # 配置环境变量
 bun run dev                    # 启动开发服务器
 ```
 
 打开 <http://localhost:3000>。
 
-环境变量(模板见 `.env.local.example`):
+环境变量(模板见 `.env.example`):
 
 ```
 OPENAI_API_KEY=你的-key
