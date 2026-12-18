@@ -1,31 +1,24 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getChallengeFeedback } from "@/lib/ai";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { authorizeAIRequest } from "@/lib/ai-auth";
+import { createChallengeSubmitHandler } from "@/lib/ai-routes";
 import { challengeInput, clientIp, InputError, readJson } from "@/lib/api-input";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { isSupabaseServerConfigured, verifySupabaseAccessToken } from "@/lib/supabase";
+
+const handleChallengeSubmitPost = createChallengeSubmitHandler({
+  authorize: (req) =>
+    authorizeAIRequest(req, {
+      verifySupabaseUser: isSupabaseServerConfigured() ? verifySupabaseAccessToken : null,
+    }),
+  checkRateLimit,
+  clientIp,
+  readJson,
+  challengeInput,
+  InputError,
+  getChallengeFeedback,
+});
 
 export async function POST(request: NextRequest) {
-  try {
-    // Rate limit: 20 requests per minute per IP
-    const ip = clientIp(request.headers);
-    const { allowed } = checkRateLimit(`challenge:${ip}`, 20, 60000);
-    if (!allowed) {
-      return NextResponse.json(
-        { error: "Too many requests. Please wait a moment." },
-        { status: 429, headers: { "Retry-After": "60" } }
-      );
-    }
-
-    const { scenario, userResponse, level } = challengeInput(await readJson(request));
-
-    const feedback = await getChallengeFeedback(scenario, userResponse, level);
-
-    return NextResponse.json({ feedback });
-  } catch (error) {
-    if (error instanceof InputError) return NextResponse.json({ error: error.message }, { status: error.status });
-    console.error("Challenge submit request failed");
-    return NextResponse.json(
-      { error: "Failed to evaluate response. Please try again." },
-      { status: 500 }
-    );
-  }
+  return handleChallengeSubmitPost(request);
 }

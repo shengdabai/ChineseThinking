@@ -5,6 +5,7 @@ import { ChatBubble } from "@/components/ChatBubble";
 import { Navigation } from "@/components/Navigation";
 import { Paywall } from "@/components/Paywall";
 import { readChatStream } from "@/lib/chat-stream";
+import { getClientAIAuthHeaders } from "@/lib/client-auth";
 import { consumeChat, getEntitlementStatus, checkProExpiry } from "@/lib/entitlement";
 
 type Message = { role: "user" | "assistant"; content: string };
@@ -74,12 +75,16 @@ export default function ChatPage() {
     setShowSettings(false);
 
     try {
+      const authHeaders = await getClientAIAuthHeaders();
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({ messages: newMessages, level, scenario }),
       });
 
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("AUTH_REQUIRED");
+      }
       if (!response.ok) throw new Error("Failed to get response");
 
       if (!response.body) throw new Error("No response body");
@@ -95,12 +100,15 @@ export default function ChatPage() {
       }
       // Success — clear input
       setInput("");
-    } catch {
+    } catch (err) {
+      const authError = err instanceof Error && err.message === "AUTH_REQUIRED";
       setMessages((prev) => [
         ...prev.filter((m) => m.content !== ""),
         {
           role: "assistant",
-          content: "Sorry, something went wrong. Please try again! 再试一次吧！",
+          content: authError
+            ? "Access required. Please sign in or use an authorized trial pass to chat."
+            : "Sorry, something went wrong. Please try again! 再试一次吧！",
         },
       ]);
       // Failure — restore input so user can retry
