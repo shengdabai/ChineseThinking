@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Navigation } from "@/components/Navigation";
 import { loadUser, updateStreak, markChallengeComplete } from "@/lib/storage";
 import { challengeFeedback } from "@/lib/challenge-feedback";
+import { getClientAIAuthHeaders } from "@/lib/client-auth";
 
 type Level = "beginner" | "intermediate" | "advanced";
 
@@ -74,15 +75,21 @@ export default function ChallengePage() {
     setError(null);
 
     try {
+      const authHeaders = await getClientAIAuthHeaders();
       const res = await fetch("/api/challenge/submit", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({
           scenario: challenge.prompt_en,
           userResponse: input,
           level,
         }),
       });
+
+      if (res.status === 401 || res.status === 403) {
+        setError("Access required. Please sign in or use an authorized trial pass.");
+        return;
+      }
 
       setFeedback(await challengeFeedback(res));
       setIsSubmitted(true);
